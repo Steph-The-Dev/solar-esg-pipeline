@@ -1,83 +1,66 @@
 # Solar-ESG-Pipeline: Cloud-Native Urban Deep Learning 🛰️
 
-An end-to-end Machine Learning pipeline for automated building footprint extraction using multi-spectral Sentinel-2 satellite imagery and Deep Learning (U-Net).
+An end-to-end Machine Learning pipeline for automated building footprint extraction from 4-band (RGB + NIR) Sentinel-2 satellite imagery (10 m/px) using a **Multi-City ResNet-34 U-Net**, paired with **on-the-fly STAC/COG custom location streaming** and a physically grounded **Solar PV & ESG impact estimator**.
 
-Developed as a Proof of Concept (PoC) for the Basel urban perimeter, this project bridges the gap between raw optical physics, advanced geospatial engineering, and actionable ESG (Environmental, Social, and Governance) strategy.
+## 🏗️ Architecture Highlights
 
-## 🏗️ Modernized Architecture
-
-The codebase has been refactored to meet enterprise standards, focusing on stability, validation, and reproducibility.
-
-- **Strict Validation:** Integrated **Pydantic V2** for rigorous configuration validation and type safety.
-- **Package-Centric:** Structured as a proper Python package for robust internal imports and installation.
-- **Automated Quality:** Integrated **Ruff** for linting/formatting and **GitHub Actions** for CI/CD.
-- **Lazy-Loading Pipeline:** Custom PyTorch DataLoaders with on-the-fly window reading to handle large GeoTIFFs without memory overflow.
-
-## 🛠️ Tech Stack
-* **Deep Learning:** PyTorch, Segmentation-Models-PyTorch, Albumentations.
-* **Geospatial:** Rasterio, GeoPandas, OSMnx, Shapely.
-* **Validation & Tooling:** Pydantic V2, Pytest, Ruff, YAML.
-* **Infrastructure:** GitHub Actions, Mamba/Conda.
+- **Multi-City Domain Generalization:** Trained across diverse European & Mediterranean urban morphologies (`Basel`, `Munich`, `Paris`, `Madrid`, `Amsterdam`, `Milan`) with an ImageNet-pretrained ResNet-34 encoder and radiometric augmentations, validated on both a spatial holdout strip and a **100% unseen city (`Zurich`)**.
+- **Live Custom Locations (`STAC + COG + Nominatim + OSM`):** Analyze the instant bundled Basel benchmark or stream any preset city, searched address, or custom `(lat, lon)` window on the fly via HTTP range requests — with optional live OpenStreetMap ground-truth verification for zero-shot IoU/Dice scoring.
+- **Calibrated Segmentation (`BCE + Dice`) & Pixel-Exact Padding:** Top-left anchored reflect padding to stride-32 multiples guarantees zero spatial shift at inference, while combined BCE + Dice loss keeps confidence probabilities smooth and responsive.
+- **Physically Grounded Solar PV Model:** Reads exact pixel area (`m²/px`) from GeoTIFF CRS transforms and models usable roof ratio, Global Horizontal Irradiance (GHI), module efficiency, system performance ratio (PR), and grid CO₂ intensity.
+- **Strict Validation & Tooling:** Validated runtime configuration via **Pydantic V2**, automated testing via **Pytest**, and linting via **Ruff** + **GitHub Actions**.
 
 ## 🚀 Quickstart
 
-### 1. Rebuild Infrastructure
-This project utilizes `mamba` for strict dependency management, specifically for handling complex geospatial C++ libraries (GDAL).
-
+### 1. Environment Setup
 ```bash
-# Clone the repository
 git clone https://github.com/Steph-The-Dev/solar-esg-pipeline.git
 cd solar-esg-pipeline
 
-# Create and activate the environment
 mamba env create -f environment.local.yml
 mamba activate solar-esg-env
-
-# Install the project in editable mode
 pip install -e .
 ```
 
-### 2. Execute the Pipeline
-The pipeline is managed via `config.yaml`. All paths and hyperparameters are validated at runtime.
+### 2. Run the Pipeline
+All paths, multi-city regions, training parameters, and ESG defaults are managed via `config.yaml`:
 
 ```bash
-# 1. Download Sentinel-2 imagery (COG API)
+# 1. (Optional) Refresh primary Basel Sentinel-2 & OSM mask
 python src/download_sentinel.py
-
-# 2. Generate aligned building masks from OSM
 python src/align_and_mask.py
 
-# 3. Train the U-Net model
+# 2. Download multi-city training & validation tiles (Munich, Paris, Madrid, Amsterdam, Milan, Zurich)
+python src/prepare_multicity.py
+
+# 3. Train generalized Multi-City ResNet-34 U-Net
 python src/train.py
 
-# 4. Run the Streamlit Dashboard
+# 4. Launch the interactive Streamlit Dashboard (Preset + Custom Locations)
 streamlit run src/app.py
 ```
 
-## 🧪 Testing & Quality
-We maintain a high standard of code quality through automated checks.
+## 🧪 Testing & Code Quality
 
 ```bash
-# Run the test suite
 pytest tests/
-
-# Run the linter (Ruff)
-ruff check src/
+ruff check src tests
 ```
 
 ## 📂 Project Structure
 ```text
-├── .github/workflows/   # CI/CD Pipeline
+├── .github/workflows/        # CI/CD Pipeline (Ruff + Pytest)
 ├── src/
-│   ├── config_schema.py # Pydantic V2 Models
-│   ├── dataset.py       # Lazy-loading PyTorch Dataset
-│   ├── train.py         # Training Loop
-│   ├── inference.py     # Post-processing & Alignment
-│   └── app.py           # Streamlit Dashboard
-├── tests/               # Pytest Suite (Mocked Data)
-├── config.yaml          # Central Configuration
-└── pyproject.toml       # Modern Packaging Metadata
+│   ├── align_and_mask.py     # OSM building vector-to-raster CRS alignment
+│   ├── app.py                # Streamlit Dashboard (Basel + Live Custom Locations)
+│   ├── config_schema.py      # Pydantic V2 configuration validation
+│   ├── dataset.py            # Lazy-loading PyTorch Dataset with spatial splits
+│   ├── download_sentinel.py  # Cloud-native Sentinel-2 COG downloader
+│   ├── inference.py          # Pixel-aligned U-Net inference, overlays & ESG math
+│   ├── location_service.py   # Geocoding + live in-memory STAC/COG & OSM streaming
+│   ├── prepare_multicity.py  # Multi-city Sentinel-2 + OSM dataset builder
+│   └── train.py              # Multi-city BCE+Dice training & checkpointing
+├── tests/                    # Unit & regression tests
+├── config.yaml               # Central pipeline, multi-city & ESG configuration
+└── pyproject.toml            # PEP 621 package & Ruff/Pytest configuration
 ```
-
----
-*Built with a focus on clean-slate architecture, explainable AI, and cross-domain imaging scalability.*

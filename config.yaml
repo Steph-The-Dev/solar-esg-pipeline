@@ -2,24 +2,55 @@ paths:
   sentinel_image: "data/raw/basel_sentinel2_cropped.tif"
   mask_image: "data/processed/basel_roof_mask.tif"
   model_weights: "models/solar_unet_poc.pth"
-  osm_buildings_temp: "data/raw/basel_buildings_raw.json" # Not used anymore but kept just in case
+  multicity_dir: "data/multicity"
 
 data:
   bbox_wgs84: [47.5550, 7.5900, 47.5650, 7.6050]
-  time_range: "2023-05-01T00:00:00Z/2023-09-30T23:59:59Z"
+  time_range: "2023-05-01T00:00:00Z/2024-09-30T23:59:59Z"
   max_cloud_cover: 20
   normalization_factor: 4000.0
+  all_touched: false
+
+multicity:
+  enabled: true
+  regions:
+    - name: "munich"
+      bbox_wgs84: [48.1320, 11.5700, 48.1450, 11.5900]
+      role: "train"
+    - name: "paris"
+      bbox_wgs84: [48.8530, 2.3400, 48.8660, 2.3600]
+      role: "train"
+    - name: "madrid"
+      bbox_wgs84: [40.4120, -3.7080, 40.4250, -3.6880]
+      role: "train"
+    - name: "amsterdam"
+      bbox_wgs84: [52.3650, 4.8850, 52.3780, 4.9080]
+      role: "train"
+    - name: "milan"
+      bbox_wgs84: [45.4600, 9.1800, 45.4730, 9.2000]
+      role: "train"
+    - name: "zurich"
+      bbox_wgs84: [47.3700, 8.5320, 47.3830, 8.5520]
+      role: "val"
 
 training:
   patch_size: 64
   batch_size: 8
-  epochs: 10
-  learning_rate: 0.001
-  num_patches_per_epoch: 200
+  epochs: 25
+  learning_rate: 0.0005
+  num_patches_per_epoch: 600
+  val_split: 0.25
+  bce_weight: 0.5
+  seed: 42
+  pretrained_encoder: true
 
 inference:
   threshold: 0.5
-  patch_size: 128
-  x_shift: -8
-  y_shift: -6
-  scale: 1.04
+  pad_divisor: 32
+
+esg:
+  solar_irradiance_kwh_m2: 1150.0
+  usable_roof_ratio: 0.35
+  panel_efficiency: 0.20
+  performance_ratio: 0.80
+  co2_intensity_kg_mwh: 128.0

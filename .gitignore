@@ -1,16 +1,30 @@
-# Daten und Modelle ignorieren (werden nicht auf GitHub hochgeladen)
-data/
+# Ignore large data and models except tracked demo artifacts
+data/*
+!data/raw/
+data/raw/*
 !data/raw/basel_sentinel2_cropped.tif
-models/
+!data/processed/
+data/processed/*
+!data/processed/basel_roof_mask.tif
+models/*
 !models/solar_unet_poc.pth
 outputs/
 
-# Python-spezifische Caches und temporäre Dateien ignorieren
+# Python caches, build artifacts, and OSMnx caches
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
 .ipynb_checkpoints/
+cache/
+src/cache/
 
-# Virtuelle Environments und versteckte OS-Dateien ignorieren
+# Virtual environments and local OS/dev files
+.venv/
+venv/
 .env
 .DS_Store
 .dev_notes

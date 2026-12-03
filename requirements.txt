@@ -1,14 +1,19 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 
+albumentations
+geopandas
+matplotlib
+numpy
+osmnx>=2.0
+pydantic>=2.0
+pytest
 pyyaml
+rasterio
+requests
+ruff
+scipy
+segmentation-models-pytorch
+shapely
 streamlit
 torch
 torchvision
-numpy
-scipy
-matplotlib
-rasterio
-segmentation-models-pytorch
-albumentations
-pytest
-ruff

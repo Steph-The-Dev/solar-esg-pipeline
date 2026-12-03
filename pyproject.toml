@@ -1,22 +1,39 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "solar-esg-pipeline"
-version = "0.1.0"
-description = "Cloud-Native Urban Deep Learning for building footprint extraction"
+version = "0.2.0"
+description = "Cloud-Native Urban Deep Learning for building footprint extraction and solar ESG analysis"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
+    "albumentations",
+    "geopandas",
+    "matplotlib",
+    "numpy",
+    "osmnx>=2.0",
+    "pydantic>=2.0",
+    "pyyaml",
+    "rasterio",
+    "requests",
+    "scipy",
+    "segmentation-models-pytorch",
+    "shapely",
+    "streamlit",
     "torch",
     "torchvision",
-    "segmentation-models-pytorch",
-    "rasterio",
-    "geopandas",
-    "osmnx",
-    "albumentations",
-    "pyyaml",
-    "requests",
-    "matplotlib",
-    "scipy"
 ]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.setuptools.packages.find]
+include = ["src*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
