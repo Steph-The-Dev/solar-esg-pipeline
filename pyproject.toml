@@ -18,7 +18,6 @@ dependencies = [
     "pyyaml",
     "rasterio",
     "requests",
-    "scipy",
     "segmentation-models-pytorch",
     "shapely",
     "streamlit",

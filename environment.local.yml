@@ -5,32 +5,27 @@ channels:
   - conda-forge
 dependencies:
   - python=3.10
-  # Core Data Science
-  - jupyterlab
+  # Core
   - numpy
-  - pandas
   - matplotlib
-  - scipy
-  - scikit-learn
-  # Geospatial & Computer Vision
-  - opencv
+  - pydantic>=2.0
+  - pyyaml
+  - requests
+  # Geospatial
   - rasterio
   - geopandas
   - shapely
   - osmnx>=2.0
-  - pydantic>=2.0
-  - pyyaml
-  - requests
-  - pytest
-  - ruff
   # Deep Learning (GPU Support)
   - pytorch
   - torchvision
   - pytorch-cuda=11.8
+  # Dev tooling
+  - pytest
+  - ruff
   # Pip Packages
   - pip
   - pip:
     - segmentation-models-pytorch
     - albumentations
-    - captum
     - streamlit
