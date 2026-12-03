@@ -331,10 +331,10 @@ def main() -> None:
         step=5,
     )
 
+    st.subheader(f"📍 {scene_title}")
     if live_meta is not None:
         area_km2 = (height * width * pixel_area_m2) / 1_000_000.0
-        st.info(
-            f"📍 **{live_meta.location_name}** · "
+        st.caption(
             f"📅 Sentinel-2 Date: `{live_meta.acquisition_date}` · "
             f"☁️ Cloud Cover: `{live_meta.cloud_cover:.1f}%` · "
             f"📐 Raster: `{width}×{height} px` (`{area_km2:.2f} km²`) · "
@@ -357,9 +357,15 @@ def main() -> None:
     else:
         vis_img = rgb
 
-    col1, col2 = st.columns(2)
-    with col1:
-        st.subheader(f"Sentinel-2 RGB — {scene_title[:42]}")
+    # Separate header row from image row so wrapping titles never misalign the two previews
+    hdr_col1, hdr_col2 = st.columns(2)
+    with hdr_col1:
+        st.markdown("##### Satellite Image (RGB)")
+    with hdr_col2:
+        st.markdown(f"##### {overlay_mode}")
+
+    img_col1, img_col2 = st.columns(2)
+    with img_col1:
         st.image(upscale_with_split_line(rgb, split_col), width="stretch")
         if split_col is not None:
             st.caption(
@@ -367,8 +373,7 @@ def main() -> None:
                 "**Left = Training Region** | **Right = Unseen Validation Region**."
             )
 
-    with col2:
-        st.subheader(overlay_mode)
+    with img_col2:
         st.image(upscale_with_split_line(vis_img, split_col), width="stretch")
         if overlay_mode == "AI vs. OSM Ground Truth (TP/FP/FN)":
             st.caption(
