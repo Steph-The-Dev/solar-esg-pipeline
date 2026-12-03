@@ -1,18 +1,34 @@
-# Solar-ESG-Pipeline: Cloud-Native Urban Deep Learning 🛰️
+# Solar-ESG Pipeline
 
-An end-to-end Machine Learning pipeline for automated building footprint extraction from 4-band (RGB + NIR) Sentinel-2 satellite imagery (10 m/px) using a **Multi-City ResNet-34 U-Net**, paired with **on-the-fly STAC/COG custom location streaming** and a physically grounded **Solar PV & ESG impact estimator**.
+Building footprint segmentation from 4-band Sentinel-2 satellite imagery (10 m/px), paired with a Streamlit dashboard that estimates rooftop photovoltaic potential and avoided CO₂ emissions.
 
-## 🏗️ Architecture Highlights
+Originally started as a single-tile Basel proof of concept, the pipeline now trains a multi-city U-Net on OpenStreetMap building outlines, evaluates generalization on held-out spatial splits and unseen cities, and streams custom locations on the fly from Cloud-Optimized GeoTIFFs.
 
-- **Multi-City Domain Generalization:** Trained across diverse European & Mediterranean urban morphologies (`Basel`, `Munich`, `Paris`, `Madrid`, `Amsterdam`, `Milan`) with an ImageNet-pretrained ResNet-34 encoder and radiometric augmentations, validated on both a spatial holdout strip and a **100% unseen city (`Zurich`)**.
-- **Live Custom Locations (`STAC + COG + Nominatim + OSM`):** Analyze the instant bundled Basel benchmark or stream any preset city, searched address, or custom `(lat, lon)` window on the fly via HTTP range requests — with optional live OpenStreetMap ground-truth verification for zero-shot IoU/Dice scoring.
-- **Calibrated Segmentation (`BCE + Dice`) & Pixel-Exact Padding:** Top-left anchored reflect padding to stride-32 multiples guarantees zero spatial shift at inference, while combined BCE + Dice loss keeps confidence probabilities smooth and responsive.
-- **Physically Grounded Solar PV Model:** Reads exact pixel area (`m²/px`) from GeoTIFF CRS transforms and models usable roof ratio, Global Horizontal Irradiance (GHI), module efficiency, system performance ratio (PR), and grid CO₂ intensity.
-- **Strict Validation & Tooling:** Validated runtime configuration via **Pydantic V2**, automated testing via **Pytest**, and linting via **Ruff** + **GitHub Actions**.
+<!-- Add a screenshot of the dashboard here, e.g. docs/dashboard.png -->
 
-## 🚀 Quickstart
+## Pipeline
 
-### 1. Environment Setup
+```text
+STAC search (Sentinel-2 L2A) → 4-band COG crop (B, G, R, NIR) → OSM building masks → multi-city U-Net training → pixel-aligned inference → ESG dashboard
+```
+
+1. **Data download** (`download_sentinel.py`, `prepare_multicity.py`): Searches the Element 84 Earth Search STAC API for low-cloud Sentinel-2 L2A scenes and streams only the requested bounding-box window (blue, green, red, near-infrared) from Cloud-Optimized GeoTIFFs. Configured training cities cover Basel, Munich, Paris, Madrid, Amsterdam, and Milan, with Zurich held out exclusively for validation.
+2. **Labels** (`align_and_mask.py`): Queries building footprints from OpenStreetMap via OSMnx (with multi-mirror Overpass failover), reprojects polygons to the raster's UTM CRS, and rasterizes binary masks using pixel-center sampling (`all_touched=False`).
+3. **Dataset** (`dataset.py`): Reads random 64×64 patches lazily from disk via rasterio windows and enforces a strict West/East spatial split on the primary Basel tile so training patches never overlap the validation strip.
+4. **Training** (`train.py`): ResNet-34 U-Net (`segmentation-models-pytorch`, 4 input channels, ImageNet-initialized encoder), trained with a combined `BCEWithLogits + Dice` loss for calibrated probabilities and saved at peak validation Dice.
+5. **Inference & physics** (`inference.py`, `location_service.py`): Top-left anchored reflect padding to multiples of 32 preserves exact `(0, 0)` pixel registration without manual affine shifts. Rooftop PV potential is computed from GeoTIFF pixel area, usable roof fraction, Global Horizontal Irradiance (GHI), module efficiency, system performance ratio, and grid CO₂ intensity.
+6. **Dashboard** (`app.py`): Interactive comparison of AI predictions against OSM ground truth (TP/FP/FN overlay and probability heatmaps), live IoU/Dice metrics, and on-the-fly streaming for preset cities, searched addresses, or custom `(lat, lon)` coordinates.
+
+All paths, multi-city regions, training hyperparameters, and ESG defaults live in `config.yaml` and are validated with Pydantic V2.
+
+## Tech stack
+
+- **Deep learning:** PyTorch, segmentation-models-pytorch, Albumentations
+- **Geospatial:** rasterio, GeoPandas, OSMnx, Shapely, STAC / COG, Nominatim
+- **Tooling:** Streamlit, Pydantic V2, pytest, ruff, GitHub Actions, conda/mamba
+
+## Getting started
+
 ```bash
 git clone https://github.com/Steph-The-Dev/solar-esg-pipeline.git
 cd solar-esg-pipeline
@@ -22,45 +38,29 @@ mamba activate solar-esg-env
 pip install -e .
 ```
 
-### 2. Run the Pipeline
-All paths, multi-city regions, training parameters, and ESG defaults are managed via `config.yaml`:
+The conda/mamba environment is recommended for local GPU development; `requirements.txt` provides a CPU-only setup for cloud deployment and Dev Containers.
 
 ```bash
-# 1. (Optional) Refresh primary Basel Sentinel-2 & OSM mask
-python src/download_sentinel.py
-python src/align_and_mask.py
-
-# 2. Download multi-city training & validation tiles (Munich, Paris, Madrid, Amsterdam, Milan, Zurich)
-python src/prepare_multicity.py
-
-# 3. Train generalized Multi-City ResNet-34 U-Net
-python src/train.py
-
-# 4. Launch the interactive Streamlit Dashboard (Preset + Custom Locations)
-streamlit run src/app.py
+python src/download_sentinel.py   # 1. (optional) refresh primary Basel Sentinel-2 crop
+python src/align_and_mask.py      # 2. (optional) refresh Basel OSM building mask
+python src/prepare_multicity.py   # 3. download multi-city training & validation tiles
+python src/train.py               # 4. train the multi-city U-Net
+streamlit run src/app.py          # 5. launch the Streamlit dashboard
 ```
 
-## 🧪 Testing & Code Quality
+A trained model (`models/solar_unet_poc.pth`) and the Basel benchmark rasters are included in the repository so the dashboard runs immediately without retraining.
+
+## Testing
 
 ```bash
 pytest tests/
 ruff check src tests
 ```
 
-## 📂 Project Structure
-```text
-├── .github/workflows/        # CI/CD Pipeline (Ruff + Pytest)
-├── src/
-│   ├── align_and_mask.py     # OSM building vector-to-raster CRS alignment
-│   ├── app.py                # Streamlit Dashboard (Basel + Live Custom Locations)
-│   ├── config_schema.py      # Pydantic V2 configuration validation
-│   ├── dataset.py            # Lazy-loading PyTorch Dataset with spatial splits
-│   ├── download_sentinel.py  # Cloud-native Sentinel-2 COG downloader
-│   ├── inference.py          # Pixel-aligned U-Net inference, overlays & ESG math
-│   ├── location_service.py   # Geocoding + live in-memory STAC/COG & OSM streaming
-│   ├── prepare_multicity.py  # Multi-city Sentinel-2 + OSM dataset builder
-│   └── train.py              # Multi-city BCE+Dice training & checkpointing
-├── tests/                    # Unit & regression tests
-├── config.yaml               # Central pipeline, multi-city & ESG configuration
-└── pyproject.toml            # PEP 621 package & Ruff/Pytest configuration
-```
+Automated checks cover Pydantic config validation, spatial-split leakage prevention, zero-shift divisible padding, ESG physics calculations, geocoding, and U-Net forward/loss passes.
+
+## Limitations
+
+- **10 m spatial resolution.** Many residential buildings span only 1–2 Sentinel-2 pixels, and sub-pixel roof edges mix with streets and courtyards. Predictions represent coarse built-up roof density rather than cadastral-grade roof polygons.
+- **Regional training distribution.** The multi-city training set covers European and Mediterranean cities; zero-shot accuracy will drop on markedly different roof materials, informal settlements, snow, or arid desert environments.
+- **Aggregate PV assumptions.** While the ESG model accounts for usable roof fraction, local GHI, panel efficiency, and performance ratio, it does not use 3D LiDAR roof tilt/azimuth or building-by-building horizon shading.
